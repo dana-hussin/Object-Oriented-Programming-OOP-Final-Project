@@ -1,13 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Main.java to edit this template
- */
-package MarketplaceGUI0;
-
-/**
- *
- * @author LENOVO
- */
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
@@ -15,411 +5,438 @@ import java.awt.event.ActionEvent;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Kelas utama untuk aplikasi Marketplace GUI.
- * Kelas ini bertindak sebagai JFrame utama dan juga mengelola data.
- *
- * Untuk kesederhanaan, kelas Freelancer dan Project didefinisikan di file yang sama.
- */
 public class MarketplaceGUI extends JFrame {
-
-    // --- Bagian Data (Model) ---
-    // Menggunakan ArrayList untuk menyimpan daftar freelancer dan proyek
+    // --- Data Model ---
     private List<Freelancer> freelancers = new ArrayList<>();
     private List<Project> projects = new ArrayList<>();
+    private DatabaseManager mongoDriver = new DatabaseManager(this);
 
-    // --- Bagian GUI (View) ---
-    // Model untuk JList, ini memungkinkan kita menambah/menghapus item secara dinamis
     private DefaultListModel<Freelancer> freelancerListModel;
     private DefaultListModel<Project> projectListModel;
-
-    // Komponen JList untuk menampilkan data
     private JList<Freelancer> jlistFreelancers;
     private JList<Project> jlistProjects;
 
-    /**
-     * Main method untuk menjalankan aplikasi.
-     */
     public static void main(String[] args) {
-        // Menjalankan GUI di Event Dispatch Thread (EDT) untuk keamanan thread Swing
         SwingUtilities.invokeLater(() -> {
             MarketplaceGUI frame = new MarketplaceGUI();
             frame.setVisible(true);
         });
     }
 
-    /**
-     * Konstruktor utama untuk MarketplaceGUI.
-     * Menyiapkan frame dan komponen di dalamnya.
-     */
     public MarketplaceGUI() {
-        // --- Setup Window Utama (JFrame) ---
         setTitle("Marketplace Freelancer Mini");
         setSize(800, 600);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE); // Keluar saat ditutup
-        setLocationRelativeTo(null); // Tampilkan di tengah layar
-        setLayout(new BorderLayout(10, 10)); // Layout utama
-
-        // --- Inisialisasi Komponen GUI ---
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLocationRelativeTo(null);
+        setLayout(new BorderLayout(10, 10));
         initComponents();
 
-        // --- Memuat Data Contoh ---
-        loadSampleData();
+        // Load awal
+        for (Freelancer freelancer : mongoDriver.getAllFreelancers()) {
+            freelancers.add(freelancer);
+            freelancerListModel.addElement(freelancer);
+        }
+        for (Project project : mongoDriver.getAllProjects()) {
+            projects.add(project);
+            projectListModel.addElement(project);
+        }
     }
 
-    /**
-     * Metode untuk menginisialisasi dan mengatur semua komponen GUI.
-     */
     private void initComponents() {
-        // Panel utama yang menampung semuanya
         JPanel mainPanel = new JPanel(new BorderLayout(10, 10));
-        mainPanel.setBorder(new EmptyBorder(10, 10, 10, 10)); // Beri padding
+        mainPanel.setBorder(new EmptyBorder(10, 10, 10, 10));
 
-        // --- Panel Tombol (Atas) ---
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
         JButton btnRegisterFreelancer = new JButton("Registrasi Freelancer Baru");
         JButton btnPostProject = new JButton("Buat Proyek Baru");
+        JButton btnFreelancerVisibility = new JButton("Sembunyikan Freelancer");
+        JButton btnProjectVisibility = new JButton("Sembunyikan Proyek");
         buttonPanel.add(btnRegisterFreelancer);
         buttonPanel.add(btnPostProject);
+        buttonPanel.add(btnFreelancerVisibility);
+        buttonPanel.add(btnProjectVisibility);
 
-        // --- Panel List (Tengah) ---
-        // Menggunakan JSplitPane agar ukuran list bisa diatur
         JSplitPane splitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
-        splitPane.setResizeWeight(0.5); // Bagi layar 50/50
+        splitPane.setEnabled(false);
+        splitPane.setResizeWeight(0.5);
 
-        // Inisialisasi model dan list untuk Freelancer
+        JPanel leftPanel = new JPanel(new GridBagLayout());
+        JPanel rightPanel = new JPanel(new GridBagLayout());
+
+        GridBagConstraints gbcTop = new GridBagConstraints();
+        gbcTop.gridx = 0; gbcTop.gridy = 0;
+        gbcTop.fill = GridBagConstraints.BOTH;
+        gbcTop.weightx = 1.0; gbcTop.weighty = 1.0;
+
+        GridBagConstraints gbcOther = new GridBagConstraints();
+        gbcOther.gridx = 0;
+        gbcOther.fill = GridBagConstraints.BOTH;
+        gbcOther.weightx = 1.0; gbcOther.weighty = 0.0;
+
+        // Freelancer
         freelancerListModel = new DefaultListModel<>();
         jlistFreelancers = new JList<>(freelancerListModel);
-        jlistFreelancers.setCellRenderer(new FreelancerRenderer()); // Pakai renderer kustom
+        jlistFreelancers.setCellRenderer(new FreelancerRenderer());
         JScrollPane freelancerScrollPane = new JScrollPane(jlistFreelancers);
-        // Tambahkan judul ke panel list
         freelancerScrollPane.setBorder(BorderFactory.createTitledBorder("Freelancer Tersedia"));
+        leftPanel.add(freelancerScrollPane, gbcTop);
 
-        // Inisialisasi model dan list untuk Project
+        JSplitPane buttonSplitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
+        buttonSplitPane.setEnabled(false);
+        buttonSplitPane.setResizeWeight(0.5);
+        gbcOther.gridy = 1;
+        JButton btnDeleteFreelancer = new JButton("Hapus");
+        JButton btnUpdateFreelancer = new JButton("Update");
+        buttonSplitPane.setLeftComponent(btnDeleteFreelancer);
+        buttonSplitPane.setRightComponent(btnUpdateFreelancer);
+        leftPanel.add(buttonSplitPane, gbcOther);
+
+        // Project
         projectListModel = new DefaultListModel<>();
         jlistProjects = new JList<>(projectListModel);
-        jlistProjects.setCellRenderer(new ProjectRenderer()); // Pakai renderer kustom
+        jlistProjects.setCellRenderer(new ProjectRenderer());
         JScrollPane projectScrollPane = new JScrollPane(jlistProjects);
-        projectScrollPane.setBorder(BorderFactory.createTitledBorder("Proyek Terbuka"));
+        projectScrollPane.setBorder(BorderFactory.createTitledBorder("Proyek"));
+        rightPanel.add(projectScrollPane, gbcTop);
 
-        // Masukkan kedua list ke split pane
-        splitPane.setLeftComponent(freelancerScrollPane);
-        splitPane.setRightComponent(projectScrollPane);
+        JSplitPane buttonSplitPaneProject = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
+        buttonSplitPaneProject.setEnabled(false);
+        buttonSplitPaneProject.setResizeWeight(0.5);
+        gbcOther.gridy = 1;
+        JButton btnDeleteProject = new JButton("Hapus");
+        JButton btnUpdateProject = new JButton("Update");
+        buttonSplitPaneProject.setLeftComponent(btnDeleteProject);
+        buttonSplitPaneProject.setRightComponent(btnUpdateProject);
+        rightPanel.add(buttonSplitPaneProject, gbcOther);
 
-        // --- Gabungkan semua panel ---
+        // --- Tambahan Assignment/Complete/Unassign ---
+        gbcOther.gridy = 2;
+        JButton btnAssignProject = new JButton("Tugaskan Freelancer");
+        rightPanel.add(btnAssignProject, gbcOther);
+        gbcOther.gridy = 3;
+        JButton btnCompleteProject = new JButton("Set Project Completed");
+        rightPanel.add(btnCompleteProject, gbcOther);
+        gbcOther.gridy = 4;
+        JButton btnUnassignProject = new JButton("Unassign Freelancer");
+        rightPanel.add(btnUnassignProject, gbcOther);
+
+        splitPane.setLeftComponent(leftPanel);
+        splitPane.setRightComponent(rightPanel);
+
         mainPanel.add(buttonPanel, BorderLayout.NORTH);
         mainPanel.add(splitPane, BorderLayout.CENTER);
         add(mainPanel);
 
-        // --- Logika Tombol (Controller) ---
-        // Aksi untuk tombol "Registrasi Freelancer"
+        // --- Listener tombol utama ---
         btnRegisterFreelancer.addActionListener((ActionEvent e) -> {
-            showRegisterFreelancerDialog();
+            showRegisterFreelancerDialog("Add");
+        });
+        btnPostProject.addActionListener((ActionEvent e) -> {
+            showPostProjectDialog("Add");
+        });
+        btnUpdateFreelancer.addActionListener((ActionEvent e) -> {
+            showRegisterFreelancerDialog("Update");
+        });
+        btnUpdateProject.addActionListener((ActionEvent e) -> {
+            showPostProjectDialog("Update");
+        });
+        btnDeleteFreelancer.addActionListener((ActionEvent e) -> {
+            int index = jlistFreelancers.getSelectedIndex();
+            if (index >= 0) showDeleteFreelancerConfirmation(index, freelancers.get(index).getName());
+        });
+        btnDeleteProject.addActionListener((ActionEvent e) -> {
+            int index = jlistProjects.getSelectedIndex();
+            if (index >= 0) showDeleteProjectConfirmation(index, projects.get(index).getTitle());
+        });
+        btnFreelancerVisibility.addActionListener((ActionEvent e) -> {
+            freelancerScrollPane.setVisible(!freelancerScrollPane.isVisible());
+            if (freelancerScrollPane.isVisible()) {
+                splitPane.setDividerLocation(0.5);
+                btnFreelancerVisibility.setText("Sembunyikan Freelancer");
+            } else {
+                splitPane.setDividerLocation(0);
+                btnFreelancerVisibility.setText("Tampilkan Freelancer");
+            }
+            splitPane.revalidate();
+            splitPane.repaint();
+        });
+        btnProjectVisibility.addActionListener((ActionEvent e) -> {
+            projectScrollPane.setVisible(!projectScrollPane.isVisible());
+            if (projectScrollPane.isVisible()) {
+                splitPane.setDividerLocation(0.5);
+                btnProjectVisibility.setText("Sembunyikan Proyek");
+            } else {
+                splitPane.setDividerLocation(1.0);
+                btnProjectVisibility.setText("Tampilkan Proyek");
+            }
+            splitPane.revalidate();
+            splitPane.repaint();
         });
 
-        // Aksi untuk tombol "Buat Proyek"
-        btnPostProject.addActionListener((ActionEvent e) -> {
-            showPostProjectDialog();
+        // --- ACTION BARU ---
+        // Tombol assign
+        btnAssignProject.addActionListener((ActionEvent e) -> {
+            int projectIndex = jlistProjects.getSelectedIndex();
+            if (projectIndex < 0) {
+                JOptionPane.showMessageDialog(this, "Pilih proyek yang ingin ditugaskan!", "Peringatan", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            Project selectedProject = projects.get(projectIndex);
+            if (!selectedProject.getStatus().equals("Open")) {
+                JOptionPane.showMessageDialog(this, "Proyek hanya dapat ditugaskan jika statusnya 'Open'.", "Peringatan", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            JComboBox<Freelancer> freelancerComboBox = new JComboBox<>();
+            for (Freelancer f : freelancers) {
+                boolean isBusy = false;
+                for (Project p : projects) {
+                    if (p.getAssignedFreelancerName() != null && p.getAssignedFreelancerName().equals(f.getName())
+                        && p.getStatus().equals("In Progress")) {
+                        isBusy = true;
+                        break;
+                    }
+                }
+                if (!isBusy) freelancerComboBox.addItem(f);
+            }
+            if (freelancerComboBox.getItemCount() == 0) {
+                JOptionPane.showMessageDialog(this, "Tidak ada freelancer yang tersedia!", "Peringatan", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            JPanel panel = new JPanel(new BorderLayout(5, 5));
+            panel.add(new JLabel("Pilih Freelancer untuk proyek ini:"), BorderLayout.NORTH);
+            panel.add(freelancerComboBox, BorderLayout.CENTER);
+            int result = JOptionPane.showConfirmDialog(this, panel, "Assign Freelancer", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+            if (result == JOptionPane.OK_OPTION) {
+                Freelancer selectedFreelancer = (Freelancer) freelancerComboBox.getSelectedItem();
+                if (selectedFreelancer == null) {
+                    JOptionPane.showMessageDialog(this, "Freelancer belum dipilih!", "Peringatan", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+                mongoDriver.assignProject(selectedProject, selectedFreelancer);
+            }
+        });
+
+        // Tombol complete project
+        btnCompleteProject.addActionListener((ActionEvent e) -> {
+            int projectIndex = jlistProjects.getSelectedIndex();
+            if (projectIndex < 0) {
+                JOptionPane.showMessageDialog(this, "Pilih proyek terlebih dahulu!", "Peringatan", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            Project selectedProject = projects.get(projectIndex);
+            if (!selectedProject.getStatus().equals("In Progress")) {
+                JOptionPane.showMessageDialog(this, "Proyek hanya dapat diselesaikan jika statusnya 'In Progress'.", "Peringatan", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            String ratingStr = JOptionPane.showInputDialog(this, "Beri rating (1.0 - 5.0) untuk freelancer?", "5.0");
+            try {
+                double rating = Double.parseDouble(ratingStr);
+                if (rating < 1.0 || rating > 5.0) throw new NumberFormatException();
+                mongoDriver.completeProject(selectedProject);
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(this, "Rating tidak valid!", "Error", JOptionPane.ERROR_MESSAGE);
+            }
+        });
+
+        // Tombol unassign freelancer
+        btnUnassignProject.addActionListener((ActionEvent e) -> {
+            int projectIndex = jlistProjects.getSelectedIndex();
+            if (projectIndex < 0) {
+                JOptionPane.showMessageDialog(this, "Pilih proyek terlebih dahulu!", "Peringatan", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            Project selectedProject = projects.get(projectIndex);
+            if (!selectedProject.getStatus().equals("In Progress")) {
+                JOptionPane.showMessageDialog(this, "Hanya proyek 'In Progress' yang bisa di-unassign.", "Peringatan", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            int result = JOptionPane.showConfirmDialog(this, "Yakin ingin unassign freelancer dari proyek ini?", "Konfirmasi", JOptionPane.OK_CANCEL_OPTION);
+            if (result == JOptionPane.OK_OPTION) {
+                mongoDriver.unassignProject(selectedProject);
+            }
         });
     }
 
-    /**
-     * Menampilkan dialog untuk mendaftarkan freelancer baru.
-     */
-    private void showRegisterFreelancerDialog() {
-        // Buat panel kustom untuk dialog
+    // --- Dialog & Helper ---
+    private void showRegisterFreelancerDialog(String type) {
         JPanel panel = new JPanel(new GridLayout(4, 2, 5, 5));
         JTextField nameField = new JTextField();
         JTextField skillField = new JTextField();
         JTextField rateField = new JTextField("0.0");
-        JTextField ratingField = new JTextField("5.0"); // Rating awal
+        JTextField ratingField = new JTextField("5.0");
+        panel.add(new JLabel("Nama:")); panel.add(nameField);
+        panel.add(new JLabel("Skill Utama:")); panel.add(skillField);
+        panel.add(new JLabel("Tarif per Jam (Rp):")); panel.add(rateField);
+        panel.add(new JLabel("Rating Awal:")); panel.add(ratingField);
 
-        panel.add(new JLabel("Nama:"));
-        panel.add(nameField);
-        panel.add(new JLabel("Skill Utama:"));
-        panel.add(skillField);
-        panel.add(new JLabel("Tarif per Jam ($):"));
-        panel.add(rateField);
-        panel.add(new JLabel("Rating Awal:"));
-        panel.add(ratingField);
+        String dialogTitle = (type.equals("Add")) ? "Registrasi Freelancer" : "Update Freelancer";
+        if (type.equals("Update")) {
+            int index = jlistFreelancers.getSelectedIndex();
+            Freelancer current = freelancers.get(index);
+            nameField.setText(current.getName());
+            skillField.setText(current.getSkill());
+            rateField.setText(Double.toString(current.getRatePerHour()));
+            ratingField.setText(Double.toString(current.getRating()));
+        }
 
-        // Tampilkan dialog
-        int result = JOptionPane.showConfirmDialog(this, panel, "Registrasi Freelancer",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-
+        int result = JOptionPane.showConfirmDialog(this, panel, dialogTitle, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (result == JOptionPane.OK_OPTION) {
             try {
-                // Ambil data dari field
                 String name = nameField.getText();
                 String skill = skillField.getText();
                 double rate = Double.parseDouble(rateField.getText());
                 double rating = Double.parseDouble(ratingField.getText());
-
-                // Validasi input sederhana
                 if (name.isEmpty() || skill.isEmpty()) {
                     JOptionPane.showMessageDialog(this, "Nama dan Skill tidak boleh kosong!", "Error", JOptionPane.ERROR_MESSAGE);
                     return;
                 }
-
-                // Buat objek Freelancer baru (Prinsip OOP)
-                Freelancer newFreelancer = new Freelancer(name, skill, rate, rating);
-
-                // Tambahkan ke list data dan list model GUI
-                freelancers.add(newFreelancer);
-                freelancerListModel.addElement(newFreelancer);
-
+                if (type.equals("Add")) {
+                    mongoDriver.insertFreelancer(new Freelancer(name, skill, rate, rating));
+                } else if (type.equals("Update")) {
+                    int index = jlistFreelancers.getSelectedIndex();
+                    Freelancer current = freelancers.get(index);
+                    mongoDriver.updateFreelancer(current, name, skill, rate, rating);
+                }
             } catch (NumberFormatException ex) {
                 JOptionPane.showMessageDialog(this, "Tarif dan Rating harus angka!", "Error", JOptionPane.ERROR_MESSAGE);
             }
         }
     }
 
-    /**
-     * Menampilkan dialog untuk membuat proyek baru.
-     */
-    private void showPostProjectDialog() {
-        // Buat panel kustom
+    private void showPostProjectDialog(String type) {
         JPanel panel = new JPanel(new GridLayout(4, 2, 5, 5));
         JTextField titleField = new JTextField();
         JTextField companyField = new JTextField();
         JTextField descField = new JTextField();
         JTextField budgetField = new JTextField("0.0");
+        panel.add(new JLabel("Judul Proyek:")); panel.add(titleField);
+        panel.add(new JLabel("Nama Perusahaan:")); panel.add(companyField);
+        panel.add(new JLabel("Deskripsi Singkat:")); panel.add(descField);
+        panel.add(new JLabel("Budget (Rp):")); panel.add(budgetField);
 
-        panel.add(new JLabel("Judul Proyek:"));
-        panel.add(titleField);
-        panel.add(new JLabel("Nama Perusahaan:"));
-        panel.add(companyField);
-        panel.add(new JLabel("Deskripsi Singkat:"));
-        panel.add(descField);
-        panel.add(new JLabel("Budget ($):"));
-        panel.add(budgetField);
+        String dialogTitle = (type.equals("Add")) ? "Buat Proyek Baru" : "Update Proyek";
+        if (type.equals("Update")) {
+            int index = jlistProjects.getSelectedIndex();
+            Project current = projects.get(index);
+            titleField.setText(current.getTitle());
+            companyField.setText(current.getCompanyName());
+            descField.setText(current.getDescription());
+            budgetField.setText(Double.toString(current.getBudget()));
+        }
 
-        int result = JOptionPane.showConfirmDialog(this, panel, "Buat Proyek Baru",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-
+        int result = JOptionPane.showConfirmDialog(this, panel, dialogTitle, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (result == JOptionPane.OK_OPTION) {
             try {
                 String title = titleField.getText();
                 String company = companyField.getText();
                 String desc = descField.getText();
                 double budget = Double.parseDouble(budgetField.getText());
-
                 if (title.isEmpty() || company.isEmpty()) {
                     JOptionPane.showMessageDialog(this, "Judul dan Perusahaan tidak boleh kosong!", "Error", JOptionPane.ERROR_MESSAGE);
                     return;
                 }
-
-                // Buat objek Project baru (Prinsip OOP)
-                Project newProject = new Project(title, desc, budget, company);
-
-                // Tambahkan ke list data dan list model GUI
-                projects.add(newProject);
-                projectListModel.addElement(newProject);
-
+                if (type.equals("Add")) {
+                    mongoDriver.insertProject(new Project(title, desc, budget, company));
+                } else if (type.equals("Update")) {
+                    int index = jlistProjects.getSelectedIndex();
+                    Project current = projects.get(index);
+                    mongoDriver.updateProject(current, title, company, desc, budget);
+                }
             } catch (NumberFormatException ex) {
                 JOptionPane.showMessageDialog(this, "Budget harus angka!", "Error", JOptionPane.ERROR_MESSAGE);
             }
         }
     }
 
-    /**
-     * Memuat beberapa data contoh agar list tidak kosong saat aplikasi dimulai.
-     */
-    private void loadSampleData() {
-        // Data Freelancer Contoh
-        Freelancer f1 = new Freelancer("Budi Setiawan", "Programmer Java", 50, 4.8);
-        Freelancer f2 = new Freelancer("Ani Lestari", "Desainer UI/UX", 45, 4.9);
-        Freelancer f3 = new Freelancer("Rahmat Hidayat", "Penulis Konten", 30, 4.5);
-
-        freelancers.add(f1);
-        freelancers.add(f2);
-        freelancers.add(f3);
-
-        freelancerListModel.addElement(f1);
-        freelancerListModel.addElement(f2);
-        freelancerListModel.addElement(f3);
-
-        // Data Proyek Contoh
-        Project p1 = new Project("Sistem E-Commerce", "Membuat toko online", 5000, "Toko Maju Jaya");
-        Project p2 = new Project("Desain Logo", "Desain logo untuk startup baru", 500, "MulaiApps");
-
-        projects.add(p1);
-        projects.add(p2);
-
-        projectListModel.addElement(p1);
-        projectListModel.addElement(p2);
-    }
-}
-
-// =====================================================================
-// --- Kelas Data (Model) ---
-// Kelas ini bisa berada di file terpisah, tapi disatukan di sini
-// untuk kemudahan kompilasi sebagai satu file.
-// =====================================================================
-
-/**
- * Kelas Model (OOP) untuk merepresentasikan seorang Freelancer.
- * Ini adalah contoh Encapsulation.
- */
-class Freelancer {
-    // Atribut dibuat private (Encapsulation)
-    private String name;
-    private String skill;
-    private double ratePerHour;
-    private double rating;
-
-    // Konstruktor untuk membuat objek Freelancer
-    public Freelancer(String name, String skill, double ratePerHour, double rating) {
-        this.name = name;
-        this.skill = skill;
-        this.ratePerHour = ratePerHour;
-        this.rating = rating;
-    }
-
-    // Getter untuk mengakses data (Encapsulation)
-    public String getName() { return name; }
-    public String getSkill() { return skill; }
-    public double getRatePerHour() { return ratePerHour; }
-    public double getRating() { return rating; }
-
-    /**
-     * Override toString()
-     * Ini PENTING agar JList tahu teks apa yang harus ditampilkan.
-     * Tapi kita akan gunakan Cell Renderer kustom untuk tampilan lebih baik.
-     */
-    @Override
-    public String toString() {
-        return name + " (" + skill + ")";
-    }
-}
-
-/**
- * Kelas Model (OOP) untuk merepresentasikan sebuah Proyek.
- */
-class Project {
-    private String title;
-    private String description;
-    private double budget;
-    private String companyName;
-
-    public Project(String title, String description, double budget, String companyName) {
-        this.title = title;
-        this.description = description;
-        this.budget = budget;
-        this.companyName = companyName;
-    }
-
-    // Getters
-    public String getTitle() { return title; }
-    public String getDescription() { return description; }
-    public double getBudget() { return budget; }
-    public String getCompanyName() { return companyName; }
-
-    @Override
-    public String toString() {
-        return title + " (" + companyName + ")";
-    }
-}
-
-// =====================================================================
-// --- Kelas Renderer Kustom (View) ---
-// Kelas ini digunakan untuk membuat tampilan JList lebih cantik
-// daripada sekadar teks biasa.
-// =====================================================================
-
-/**
- * Custom Cell Renderer untuk JList Freelancer.
- * Ini membuat tampilan list lebih informatif dan rapi.
- */
-class FreelancerRenderer extends JPanel implements ListCellRenderer<Freelancer> {
-
-    private JLabel lblName = new JLabel();
-    private JLabel lblSkill = new JLabel();
-    private JLabel lblDetails = new JLabel();
-
-    public FreelancerRenderer() {
-        setLayout(new BorderLayout(5, 5));
-        setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
-        
-        JPanel westPanel = new JPanel(new GridLayout(2, 1));
-        westPanel.add(lblName);
-        westPanel.add(lblSkill);
-        
-        add(westPanel, BorderLayout.CENTER);
-        add(lblDetails, BorderLayout.EAST);
-
-        // Atur font
-        lblName.setFont(new Font("Arial", Font.BOLD, 14));
-        lblSkill.setFont(new Font("Arial", Font.ITALIC, 12));
-        lblDetails.setFont(new Font("Arial", Font.PLAIN, 12));
-    }
-
-    @Override
-    public Component getListCellRendererComponent(JList<? extends Freelancer> list, Freelancer freelancer, int index,
-                                                  boolean isSelected, boolean cellHasFocus) {
-        
-        // Set data ke label
-        lblName.setText(freelancer.getName());
-        lblSkill.setText(freelancer.getSkill());
-        lblDetails.setText(String.format("$%.2f/jam | %.1f Bintang", 
-                                        freelancer.getRatePerHour(), freelancer.getRating()));
-
-        // Atur warna background saat item dipilih
-        if (isSelected) {
-            setBackground(list.getSelectionBackground());
-            setForeground(list.getSelectionForeground());
-        } else {
-            setBackground(list.getBackground());
-            setForeground(list.getForeground());
+    private void showDeleteFreelancerConfirmation(int index, String name) {
+        int response = JOptionPane.showConfirmDialog(this, "Hapus " + name + "?", "Konfirmasi", JOptionPane.YES_NO_OPTION);
+        if (response == JOptionPane.YES_OPTION && index >= 0) {
+            mongoDriver.deleteFreelancer(freelancers.get(index).getId());
         }
-        
-        return this;
-    }
-}
-
-/**
- * Custom Cell Renderer untuk JList Project.
- */
-class ProjectRenderer extends JPanel implements ListCellRenderer<Project> {
-
-    private JLabel lblTitle = new JLabel();
-    private JLabel lblCompany = new JLabel();
-    private JLabel lblBudget = new JLabel();
-
-    public ProjectRenderer() {
-        setLayout(new BorderLayout(5, 5));
-        setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
-
-        JPanel westPanel = new JPanel(new GridLayout(2, 1));
-        westPanel.add(lblTitle);
-        westPanel.add(lblCompany);
-
-        add(westPanel, BorderLayout.CENTER);
-        add(lblBudget, BorderLayout.EAST);
-        
-        lblTitle.setFont(new Font("Arial", Font.BOLD, 14));
-        lblCompany.setFont(new Font("Arial", Font.ITALIC, 12));
-        lblBudget.setFont(new Font("Arial", Font.BOLD, 12));
-        lblBudget.setForeground(new Color(0, 100, 0)); // Warna hijau tua
     }
 
-    @Override
-    public Component getListCellRendererComponent(JList<? extends Project> list, Project project, int index,
-                                                  boolean isSelected, boolean cellHasFocus) {
-        
-        lblTitle.setText(project.getTitle());
-        lblCompany.setText("oleh " + project.getCompanyName());
-        lblBudget.setText(String.format("Budget: $%.2f", project.getBudget()));
-
-        if (isSelected) {
-            setBackground(list.getSelectionBackground());
-            setForeground(list.getSelectionForeground());
-        } else {
-            setBackground(list.getBackground());
-            setForeground(list.getForeground());
+    private void showDeleteProjectConfirmation(int index, String title) {
+        int response = JOptionPane.showConfirmDialog(this, "Hapus " + title + "?", "Konfirmasi", JOptionPane.YES_NO_OPTION);
+        if (response == JOptionPane.YES_OPTION && index >= 0) {
+            mongoDriver.deleteProject(projects.get(index).getId());
         }
-        
-        return this;
+    }
+
+    public void refreshFreelancers() {
+        freelancers.clear();
+        freelancerListModel.clear();
+        for (Freelancer freelancer : mongoDriver.getAllFreelancers()) {
+            freelancers.add(freelancer);
+            freelancerListModel.addElement(freelancer);
+        }
+    }
+
+    public void refreshProjects() {
+        projects.clear();
+        projectListModel.clear();
+        for (Project project : mongoDriver.getAllProjects()) {
+            projects.add(project);
+            projectListModel.addElement(project);
+        }
+    }
+
+    public void displayDatabaseError() {
+        JOptionPane.showMessageDialog(this,
+                "Terjadi kesalahan saat menghubungkan ke database.\nHarap coba lagi atau periksa pengaturan koneksi.",
+                "Kesalahan Koneksi Database", JOptionPane.ERROR_MESSAGE);
+    }
+
+    // --- Renderer ---
+    class FreelancerRenderer extends JPanel implements ListCellRenderer<Freelancer> {
+        private JLabel lblName = new JLabel();
+        private JLabel lblSkill = new JLabel();
+        private JLabel lblDetails = new JLabel();
+
+        public FreelancerRenderer() {
+            setLayout(new BorderLayout(5, 5));
+            setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
+            JPanel westPanel = new JPanel(new GridLayout(2, 1));
+            westPanel.add(lblName); westPanel.add(lblSkill);
+            add(westPanel, BorderLayout.CENTER); add(lblDetails, BorderLayout.EAST);
+            lblName.setFont(new Font("Arial", Font.BOLD, 14));
+            lblSkill.setFont(new Font("Arial", Font.ITALIC, 12));
+            lblDetails.setFont(new Font("Arial", Font.PLAIN, 12));
+        }
+        @Override
+        public Component getListCellRendererComponent(JList<? extends Freelancer> list, Freelancer freelancer, int index,
+                                                     boolean isSelected, boolean cellHasFocus) {
+            lblName.setText(freelancer.getName());
+            lblSkill.setText(freelancer.getSkill());
+            lblDetails.setText(String.format("Rp%.2f/jam | %.1f Bintang", freelancer.getRatePerHour(), freelancer.getRating()));
+            setBackground(isSelected ? list.getSelectionBackground() : list.getBackground());
+            setForeground(isSelected ? list.getSelectionForeground() : list.getForeground());
+            return this;
+        }
+    }
+    class ProjectRenderer extends JPanel implements ListCellRenderer<Project> {
+        private JLabel lblTitle = new JLabel();
+        private JLabel lblCompany = new JLabel();
+        private JLabel lblBudget = new JLabel();
+        public ProjectRenderer() {
+            setLayout(new BorderLayout(5, 5));
+            setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
+            JPanel westPanel = new JPanel(new GridLayout(2, 1));
+            westPanel.add(lblTitle); westPanel.add(lblCompany);
+            add(westPanel, BorderLayout.CENTER); add(lblBudget, BorderLayout.EAST);
+            lblTitle.setFont(new Font("Arial", Font.BOLD, 14));
+            lblCompany.setFont(new Font("Arial", Font.ITALIC, 12));
+            lblBudget.setFont(new Font("Arial", Font.BOLD, 12));
+            lblBudget.setForeground(new Color(0, 100, 0));
+        }
+        @Override
+        public Component getListCellRendererComponent(JList<? extends Project> list, Project project, int index,
+                                                     boolean isSelected, boolean cellHasFocus) {
+            lblTitle.setText(project.getTitle());
+            lblCompany.setText("oleh " + project.getCompanyName());
+            lblBudget.setText(String.format("Budget: Rp%.2f", project.getBudget()));
+            setBackground(isSelected ? list.getSelectionBackground() : list.getBackground());
+            setForeground(isSelected ? list.getSelectionForeground() : list.getForeground());
+            return this;
+        }
     }
 }
-
